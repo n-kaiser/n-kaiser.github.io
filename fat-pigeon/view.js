@@ -62,6 +62,7 @@ function cut(points){
 // One integer cell is one sprite pixel. The final blit uses integer magnification.
 const tile=document.createElement('canvas')
 tile.width=tile.height=88
+const outlineCells=new Uint8Array(88*88)
 const pen=tile.getContext('2d',{willReadFrequently:true})
 pen.translate(44,44)
 const plum='#321938',white='#fff6ff',cyan='#51f8ff',pink='#ff46b9'
@@ -73,9 +74,9 @@ function stamp(rows,x,y,colors){
   for(let i=0;i<row.length;i++)if(colors[row[i]])dot(x+i,y+j,colors[row[i]])
  })
 }
-function blit(x,y,zoom){
+function blit(x,y,zoom,sourceTile=tile){
  c.save();c.imageSmoothingEnabled=false
- c.drawImage(tile,Math.round(x)-44*zoom,Math.round(y)-44*zoom,88*zoom,88*zoom)
+ c.drawImage(sourceTile,Math.round(x)-44*zoom,Math.round(y)-44*zoom,88*zoom,88*zoom)
  c.restore()
 }
 const burgerRows=[
@@ -84,6 +85,7 @@ const burgerRows=[
 'kbbbbb bby bbbbbbbk'.replaceAll(' ',''),'kdddddddddddddddk','.kkkkkkkkkkkkkkk.','.koohhhhhhhhhoo k.'.replace(' ',''),'..koooooooooook..','...kkkkkkkkkkk...']
 function burger(x,y,k){
  pen.clearRect(-44,-44,88,88)
+
  stamp(burgerRows,-8,-8,{k:plum,h:'#ffb643',o:'#ea6a31',w:white,g:'#9ade3a',y:'#ffec4f',r:'#ef3450',b:'#98402e',d:'#632438'})
  blit(x,y,Math.max(1,Math.round(k*2)))
 }
@@ -107,11 +109,15 @@ function updateGaze(dt){
  const target=aim?Math.max(-1,Math.min(1,(aim.y-game.y)/30)):0
  game.gaze=(game.gaze||0)+(target-(game.gaze||0))*(1-Math.exp(-dt*12))
 }
+const idleSprites=new Map()
 function pigeon(x,y,k,a,fat=0,age=1,neon=false){
- pen.clearRect(-44,-44,88,88)
+
  const K='#211832',W='#fff9e9'
  const pal={k:K,w:W,o:'#ed6537',y:'#ffb634',p:'#ff7393',t:'#36ccbf',d:'#187187',l:neon?'#9b96fb':'#e5dfff',m:neon?'#795ad0':'#a28bc8',b:'#645394',h:neon?cyan:'#faebff',z:'#ef3979',a:'#60faff'}
  const f=fat/6,wing=[0,1,2,1][Math.floor((state==='home'?t*8:wingPhase)*2/Math.PI)%4]
+ const cacheKey=state==='home'&&age===1?[page==='Wardrobe'?selected:profile.skin,gear(0),gear(1),wing,t%4.6>4.46,game.near>.43,game.record,a,fat,neon].join('|'):null
+ if(cacheKey&&idleSprites.has(cacheKey))return blit(x,y,Math.round(k*2),idleSprites.get(cacheKey))
+ pen.clearRect(-44,-44,88,88)
  const live=state==='play'&&k===1&&!page
  const hungry=live&&game.energy<30
  const aim=live?game.focus:null
@@ -220,7 +226,7 @@ function pigeon(x,y,k,a,fat=0,age=1,neon=false){
  accessories(head)
  const layer=pen.getImageData(0,0,88,88),rgba=layer.data
  // Outline coloured cells only. Eyes, beak and wings already carry ink.
- const fill=new Uint8Array(88*88)
+ const fill=outlineCells
  for(let i=0;i<fill.length;i++){
   const j=i*4
   fill[i]=rgba[j+3]&&!(rgba[j]===33&&rgba[j+1]===24&&rgba[j+2]===50)
@@ -231,6 +237,13 @@ function pigeon(x,y,k,a,fat=0,age=1,neon=false){
   rgba[j]=43;rgba[j+1]=27;rgba[j+2]=65;rgba[j+3]=255
  }
  pen.save();pen.resetTransform();pen.putImageData(layer,0,0);pen.restore()
+ if(cacheKey){
+  const sprite=document.createElement('canvas')
+  sprite.width=sprite.height=88
+  sprite.getContext('2d').drawImage(tile,0,0)
+  if(idleSprites.size>=32)idleSprites.delete(idleSprites.keys().next().value)
+  idleSprites.set(cacheKey,sprite)
+ }
  blit(x,y,Math.round(k*2))
 }
 function rooftops(d){
@@ -968,4 +981,14 @@ art.onload=draw
 // Opening another replay fragment in the same tab does not reload the page.
 window.onhashchange=()=>{
  if(location.hash.startsWith('#seed='))location.reload()
+}
+
+function openChallenge(value){
+ const next=new URLSearchParams(value)
+ if(!(Number(next.get('seed'))>>>0))return
+ homeScreen()
+ challenge=Number(next.get('seed'))>>>0
+ target=Number(next.get('beat'))>>>0
+ params.set('ghost',next.get('ghost')||'none')
+ draw()
 }

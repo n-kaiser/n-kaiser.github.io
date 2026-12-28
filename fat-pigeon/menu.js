@@ -29,7 +29,10 @@ function home(){
  primary(challenge?'Challenge':'Play',522)
  action(65,490,270,66,()=>start('classic'))
  chip(29,570,184,'Daily challenge',()=>openPage('Daily'))
- chip(225,570,146,'Try Chonk',()=>start('demo'))
+ if(challenge&&location.protocol==='https:'&&/iPhone|iPad|iPod/.test(navigator.userAgent)){
+  chip(225,570,146,'Open in app',()=>{location.href='fatpigeon://challenge?'+String(location.hash.slice(1)||location.search.slice(1))},true)
+ }
+ else chip(225,570,146,'Try Chonk',()=>start('demo'))
  const tabs=['Pigeon shop','Awards','Stats','Personal Records','Settings']
  const names=['Shop','Awards','Stats','Records','Setup']
  const glyphs=[
@@ -41,7 +44,7 @@ function home(){
  for(let i=0;i<5;i++){
   const x=18+74*i;panel(x,632,66,61,'#382658')
   icon(glyphs[i],x+23,643,i===1?gold:cyan)
-  label(names[i],x+33,680,12,cream)
+  label(names[i],x+33,680,12,cream,0,59)
   action(x,627,70,74,()=>openPage(tabs[i]))
  }
  if(!saving)label('Storage unavailable',200,718,13,cream,4)
@@ -127,7 +130,7 @@ function menu(){
    const day=utcDay(),r=profile.records
    const seconds=Math.floor(r.clock||0)
    ;[['All-time score',best],['Today',r.day===day?r.today:0],['This week',r.week===weekOf(day)?r.weekly:0],
-     ['Longest flight',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')],['Most burgers',r.burgers||0],
+     ['Longest flight',Math.floor(seconds/60)+'m '+seconds%60+'s'],['Most burgers',r.burgers||0],
      ['Most Chonks',r.boosts||0],['Most chimneys smashed',r.smashes||0],['Perfect streak',profile.longest]]
     .forEach(([name,value],i)=>listRow(188+i*47,name,value,i<3?gold:cyan))
    label('Weeks start Monday • UTC',200,581,13,cream,0,316)
