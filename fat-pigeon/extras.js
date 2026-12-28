@@ -71,6 +71,7 @@ function finishRun(){
  game.noticeAge=0
  profile.history.unshift({score:game.score,mode:game.mode,day,name:profile.name,seed:game.seed})
  profile.history.length=Math.min(60,profile.history.length)
+ insights.finish(game,newBest,reason)
  save()
 }
 function costume(skin,head){

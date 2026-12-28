@@ -163,7 +163,7 @@ async function copyText(text,message){
  try{await navigator.clipboard.writeText(text);note(message)}
  catch{window.prompt('Copy this text',text)}
 }
-function copyDaily(run){return copyText(dailyText(run),'Daily result copied')}
+function copyDaily(run){insights.emit('daily_copy');return copyText(dailyText(run),'Daily result copied')}
 function challengeText(run){
  const fragment='#seed='+run.seed+'&beat='+run.score+'&ghost='+(replayCode(run.actions)||'none')
  const link='https://n-kaiser.github.io/fat-pigeon/'+fragment
@@ -171,7 +171,7 @@ function challengeText(run){
 }
 
 async function shareChallenge(){
- const text=challengeText(game)
+ const text=challengeText(game)+insights.invite()
  if(nativeCall("challenge",text))return
  try{
   if(navigator.share)await navigator.share({text})
@@ -198,6 +198,7 @@ function resultImage(){
  }finally{c=screen}
 }
 async function shareResult(){
+ insights.emit('image_request')
  try{
   // Build the PNG synchronously to preserve the tap for the native share sheet.
   const data=resultImage().toDataURL('image/png').split(',')[1]

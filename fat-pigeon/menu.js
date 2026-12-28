@@ -14,7 +14,10 @@ function chip(x,y,w,text,fn,active=false,h=38){
  label(text,x+w/2,y+h/2+1,16,active?ink:cream,0,w-12)
  action(x-2,y-2,w+4,h+7,fn)
 }
+let firstPrivacy=false
 function openPage(name){
+ firstPrivacy=name==='Privacy'&&page!=='Settings'
+ if(['Pigeon shop','Trail shop','Wardrobe'].includes(name))insights.shop('shop',name)
  menuSince=performance.now();page=name;if(name==='Pigeon shop')preview=profile.gear[category];buttons=[];if(page==='Wardrobe')selected=profile.skin
  historyTab=false
 }
@@ -57,7 +60,7 @@ function menu(){
  scene();box(0,0,400,740,'#1f113ac9')
  panel(17,51,366,635,'#3a285d')
  label(page,200,94,25,gold,0,329)
- chip(106,619,188,'Back',()=>openPage(page==='Trail shop'?'Pigeon shop':''))
+ chip(106,619,188,firstPrivacy?'Not now':'Back',()=>openPage(page==='Trail shop'?'Pigeon shop':page==='Privacy'&&!firstPrivacy?'Settings':''))
  if(page==='Pigeon shop'){shop()}else if(page==='Levels'){levelsPage()}else if(page==='Trail shop'){trailMenu()}else if(page==='Wardrobe'){
   const i=selected
   chip(97,113,206,'Shop • '+profile.coins+' coins',()=>openPage('Pigeon shop'),false,32)
@@ -72,9 +75,9 @@ function menu(){
   chip(82,543,236,profile.skin===i?'Equipped':owned(i)?'Equip':i===6?'Buy for 500':'Locked',()=>{
    if(!owned(i)){
     if(i!==6||profile.coins<500)return note(unlocks[i])
-    profile.coins-=500;profile.owned.push(i)
+    profile.coins-=500;profile.owned.push(i);insights.shop('buy',skins[i],500)
    }
-   profile.skin=i;save();note(skins[i]+' equipped')
+   profile.skin=i;insights.shop('equip',skins[i]);save();note(skins[i]+' equipped')
   },owned(i)||i===6&&profile.coins>=500)
  }else if(page==='Awards'){
   badges.forEach(([name,how,check],i)=>{
@@ -100,7 +103,19 @@ function menu(){
    profile.name=chars.join('');save()
   })
   label('Tap a letter to change it',200,514,13,cream)
-  label(navigator.vibrate?'Vibration supported':'Vibration unavailable here',200,553,13,cyan)
+  chip(46,552,308,'Privacy • Analytics '+(insights.consent?'ON':'OFF'),()=>openPage('Privacy'))
+ }else if(page==='Privacy'){
+  const active=insights.consent,remote=insights.cloud
+  label(remote?'PostHog EU':'On this device',200,147,20,cyan)
+  const details=['Help improve game balance','Random install and session IDs','Flights, scores, shop and shares','Device class, errors and version',
+   remote?'Send events to PostHog EU':'Local event log only',
+   'No names or replay inputs','Ad timing is simulated locally','No ads. Change in Setup.',
+   'Turning off clears local events',remote?'Sent events remain on server':'Export only when you choose']
+  details.forEach((line,i)=>label(line,200,190+i*24,14,cream,0,308))
+  chip(44,439,149,'Allow',()=>{if(!active)insights.setConsent(true);if(firstPrivacy)openPage('')},!!active)
+  chip(207,439,149,active?'Turn off':'Decline',()=>{insights.setConsent(false);if(firstPrivacy)openPage('')},active===false)
+  label(active?'Analytics on':'Analytics off',200,509,16,gold)
+  if(active)chip(55,545,290,'Export '+insights.count+' events',()=>insights.exportData())
  }else if(page==='Daily'){
   const d=utcDay(),[name,,goal]=quest(d),n=profile.tasks[d]||0
   label(new Date().toISOString().slice(0,10)+' UTC',200,144,16,cyan)
@@ -181,15 +196,15 @@ function trailMenu(){
   chip(220,y+7,132,profile.trail===i?'Active':has?'Equip':'Buy '+price,()=>{
    if(!has){
     if(profile.coins<price)return note('Need '+(price-profile.coins)+' more coins')
-    profile.coins-=price;profile.trails.push(i)
+    profile.coins-=price;profile.trails.push(i);insights.shop('buy','Trail '+name,price)
    }
-   profile.trail=i;save();note(name+' equipped')
+   profile.trail=i;insights.shop('equip','Trail '+name);save();note(name+' equipped')
   },profile.trail===i)
  })
  label('Crash fireworks • '+profile.party+' left',200,508,15,cream)
  chip(64,530,272,'5 flights for 25 coins',()=>{
   if(profile.coins<25)return note('Need '+(25-profile.coins)+' more coins')
-  profile.coins-=25;profile.party+=5;save();note('Fireworks ready')
+  profile.coins-=25;profile.party+=5;insights.shop('buy','Fireworks',25);save();note('Fireworks ready')
  })
  label('Looks only • No score bonus',200,595,13,cyan)
 }
@@ -244,9 +259,9 @@ function shop(){
  chip(57,464,286,active?'Equipped':has?'Equip':'Buy • '+price+' coins',()=>{
   if(!has){
    if(profile.coins<price)return note('Need '+(price-profile.coins)+' more coins')
-   profile.coins-=price;profile.collection.push(key)
+   profile.coins-=price;profile.collection.push(key);insights.shop('buy',name,price)
   }
-  profile.gear[category]=preview;save();note(name+' equipped')
+  profile.gear[category]=preview;insights.shop('equip',name);save();note(name+' equipped')
  },active||has||profile.coins>=price)
  chip(34,520,161,'Skins',()=>openPage('Wardrobe'))
  chip(205,520,161,'Trails',()=>openPage('Trail shop'))

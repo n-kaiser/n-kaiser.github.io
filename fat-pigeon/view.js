@@ -877,6 +877,7 @@ function beep(hz,end,d=.1){
 }
 let heldAt=null,acc=0,menuSince=-1000,press=null
 function homeScreen(){
+ if(state==='pause'&&game.measured)insights.emit('abandon',{flight:game.flightID,seconds:game.clock})
  if(game.target!=null)challenge=0
  ready=false;countdown=0
  page='';buttons=[];state='home';game=new Flight();heldAt=null;ghost=null;music();draw()
@@ -895,7 +896,7 @@ function start(mode){
  newBest=false;flash=0;last=performance.now();callTime=0;transition=0;worldTime=demo?0:1.15
  music();sample('coo',6.37,.85,1.8);draw()
 }
-function act(key){
+function act(key,tap=false){
  if(key==='mute'){
   sound=!sound
   try{localStorage.pigeonSound=sound?'on':'off'}catch{}
@@ -905,9 +906,10 @@ function act(key){
  if(state==='pause'){state='play';countdown=ready?0:3;heldAt=null;last=performance.now();wake();music();return}
  if(key==='pause'||state==='crash')return
  if(state!=='play'&&game.demo){homeScreen();return}
+ if(state==='over')insights.retry(game,tap)
  if(state!=='play'){start(key==='demo'?'demo':state!=='home'&&game.mode==='daily'?'daily':'classic');return}
  if(countdown){heldAt=null;return}
- if(ready){ready=false;last=performance.now();music();flapFX();return}
+ if(ready){insights.start(game);ready=false;last=performance.now();music();flapFX();return}
  if(game.power)heldAt=null
  if(game.input(0))flapFX()
 }
@@ -924,7 +926,7 @@ canvas.onpointerdown=e=>{
  if((state==='pause'||state==='over')&&(y<416||y>497||x<60||x>340))return
  if(state==='play'&&y<65&&x>=263){pause();return}
  if(state==='play'&&!game.power)heldAt=game.clock
- act('fly')
+ act('fly',state==='over'&&x>=75&&x<=325&&y>=430&&y<=484)
 }
 window.onpointerup=window.onpointercancel=()=>{heldAt=null}
 window.onkeyup=e=>{if(['Space','Enter','ArrowUp'].includes(e.code))heldAt=null}
@@ -938,7 +940,7 @@ window.onkeydown=e=>{
  if(state==='play'&&!game.power&&['Space','ArrowUp','Enter'].includes(e.code))heldAt=game.clock
  act(e.code==='KeyM'?'mute':['Escape','KeyP'].includes(e.code)?'pause':'fly')
 }
-function pause(){if(state==='play'){state='pause';heldAt=null;music()}}
+function pause(){if(state==='play'){if(game.measured){insights.checkpoint(game);insights.emit('pause',{flight:game.flightID})}state='pause';heldAt=null;music()}}
 window.onblur=pause
 document.onvisibilitychange=()=>{if(document.hidden)pause()}
 let last=performance.now()
@@ -976,6 +978,8 @@ function frame(now){
  }
  music();draw();requestAnimationFrame(frame)
 }
+insights.init()
+if(insights.consent===null&&!challenge&&typeof window.addEventListener==='function')openPage('Privacy')
 draw();requestAnimationFrame(frame)
 art.onload=draw
 // Opening another replay fragment in the same tab does not reload the page.
@@ -989,6 +993,7 @@ function openChallenge(value){
  homeScreen()
  challenge=Number(next.get('seed'))>>>0
  target=Number(next.get('beat'))>>>0
+ insights.link(next)
  params.set('ghost',next.get('ghost')||'none')
  draw()
 }

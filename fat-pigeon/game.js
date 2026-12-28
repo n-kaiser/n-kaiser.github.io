@@ -40,7 +40,7 @@ class Flight{
   this.rushAge=0;this.rushBites=0;this.hopped=false
   const mid=Math.min(450,Math.max(305,this.y))
   this.bonus=[-80,40,-55,55].map((offset,i)=>({x:420+268*i,y:mid+offset}))
-  this.chain=0;this.power=3;this.size=6;this.v=0;this.energy=100;this.boosts++;this.fast=this.coffee=0
+  this.chain=0;this.power=3;this.size=6;this.v=0;this.energy=100;this.boosts++;this.firstChonk??=this.clock;this.fast=this.coffee=0
  }
  flap(){
   if(this.power)return
@@ -62,8 +62,10 @@ class Flight{
   this.trailLog.push(kind)
   if(this.trailLog.length>8)this.trailLog.shift()
  }
+ band(item,g){return item.snack<g.y-30?0:item.snack>g.y+30?2:1}
  eat(g,event,item=g){
   const n=item.kind
+  if(this.flightID)this.caught[this.band(item,g)]++
   this.logSnack(n);this.lastFood=n;this.food++;this.combo++;this.maxCombo=Math.max(this.maxCombo,this.combo)
   this.dry=0;this.coins+=1+Math.min(4,Math.floor(this.combo/3))
   if(n===0||n===5)this.burgers++
@@ -142,6 +144,10 @@ class Flight{
    if(g.pass)continue
    const r=this.radius
    // Fixed pickup area around the face. A larger belly does not collect food.
+   if(this.flightID&&!g.empty&&!g.seen&&g.x<=139){
+    g.seen=true;this.slots[this.band(g,g)]++
+    if(g.choice)this.slots[this.band(g.choice,g)]++
+   }
    if(!g.eaten&&!g.empty){
     // Give dives a little more time to pull up without widening the vertical band.
     const catches=item=>{
