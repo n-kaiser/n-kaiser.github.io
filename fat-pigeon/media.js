@@ -73,7 +73,7 @@ function gameEvent(event){
   sample('bite',1.03,.57,.82);spray(125,game.y,gold,12)
  }
  if(event==='gulp')beep(175,550,.18)
- if(event==='world'){worldTime=1.5;transition=.7;backdrop.getContext('2d').drawImage(grid,0,0)}
+ if(event==='world'){worldTime=1.5;transition=.7;previousWorld=Math.max(0,game.world-1)}
  if(event==='perfect'){
   beep(700+100*(game.streak%3),1400,.15)
   spray(91,game.y+18,gold,10)
@@ -165,7 +165,7 @@ async function copyText(text,message){
 }
 function copyDaily(run){insights.emit('daily_copy');return copyText(dailyText(run),'Daily result copied')}
 function challengeText(run){
- const fragment='#seed='+run.seed+'&beat='+run.score+'&ghost='+(replayCode(run.actions)||'none')
+ const fragment='#seed='+run.seed+'&beat='+run.score+'&ghost='+(replayCode(run.actions)||'none')+(run.legacyPickup?'':'&v=2')
  const link='https://n-kaiser.github.io/fat-pigeon/'+fragment
  return 'I scored '+run.score+' in Fat Pigeon. Race my ghost! '+link
 }

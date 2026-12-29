@@ -74,6 +74,10 @@ function finishRun(){
  insights.finish(game,newBest,reason)
  save()
 }
+const skinTones=Array.from({length:12},()=>[])
+function colourForSkin(skin,v){
+ return [null,[v*.6,v*.61,v*.75],[v*1.13,v*.72,v*.45],[v*.7,v*1.1,248],[v*.42,v*.44,v*.55],[v+44,v+44,v+34],[255,v+28,v*.3],[v*.83,v*.84,v*.9],[Math.min(255,153+v*.72),35+v*.83,Math.max(9,(v-153)*1.15)],[255,v*.62,v*.85],[v*.35,v+40,v*.78],[v*.82,v*.44,255]][skin]
+}
 function costume(skin,head){
  const k='#201735',w='#fff4ce',g='#ffbf25',b='#32679b',r='#f84863'
  const palette={k,w,g,b,r,t:cyan,l:'#b0b9d0',p:'#ae62db'}
@@ -92,7 +96,8 @@ function costume(skin,head){
  const rgb=data.data
  for(let j=0;j<rgb.length;j+=4)if(rgb[j+3]&&rgb[j+2]>rgb[j]&&rgb[j]>70){
   const v=rgb[j]
-  const tone=[null,[v*.6,v*.61,v*.75],[v*1.13,v*.72,v*.45],[v*.7,v*1.1,248],[v*.42,v*.44,v*.55],[v+44,v+44,v+34],[255,v+28,v*.3],[v*.83,v*.84,v*.9],[Math.min(255,153+v*.72),35+v*.83,Math.max(9,(v-153)*1.15)],[255,v*.62,v*.85],[v*.35,v+40,v*.78],[v*.82,v*.44,255]][skin]
+  const tones=skinTones[skin]
+  const tone=tones[v]??=colourForSkin(skin,v)
   rgb.set(tone,j)
  }
  pen.save();pen.resetTransform();pen.putImageData(data,0,0);pen.restore()

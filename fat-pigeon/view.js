@@ -8,7 +8,7 @@ if(profile.legacyGold===undefined){
  save()
 }
 function paint(f,w=0,s=ink){if(f){c.fillStyle=f;c.fill()}if(w){c.strokeStyle=s;c.lineWidth=w;c.stroke()}}
-function box(x,y,w,h,f,r=0,b=0){c.beginPath();c.roundRect(x,y,w,h,r);paint(f,b)}
+function box(x,y,w,h,f,r=0,b=0){if(!r&&!b&&f){c.fillStyle=f;c.fillRect(x,y,w,h);return}c.beginPath();c.roundRect(x,y,w,h,r);paint(f,b)}
 function oval(x,y,a,b,f,w=0,angle=0){c.beginPath();c.ellipse(x,y,a,b,angle,0,7);paint(f,w)}
 function path(d,f,w=0,s=ink){let p=new Path2D(d);if(f){c.fillStyle=f;c.fill(p)}if(w){c.lineWidth=w;c.strokeStyle=s;c.stroke(p)}}
 // Original 5 x 7 bitmap type. Each character encodes seven rows in base 32.
@@ -48,14 +48,18 @@ function pulse(age,start,end){
 // The original concept sheet is an atlas. Coordinates stay in illustration pixels.
 const art=new Image()
 art.src='atlas.png'
+const cutouts=new Map()
 function cut(points){
  if(!art.naturalWidth)return
  c.save()
- const p=new Path2D('M'+points+'Z')
- c.clip(p)
- const coords=points.split(/[ L]+/).map(Number)
- const xs=coords.filter((_,i)=>!(i%2)),ys=coords.filter((_,i)=>i%2)
- const left=Math.min(...xs),top=Math.min(...ys),w=Math.max(...xs)-left,h=Math.max(...ys)-top
+ if(!cutouts.has(points)){
+  const coords=points.split(/[ L]+/).map(Number)
+  const xs=coords.filter((_,i)=>!(i%2)),ys=coords.filter((_,i)=>i%2)
+  const left=Math.min(...xs),top=Math.min(...ys)
+  cutouts.set(points,{path:new Path2D('M'+points+'Z'),left,top,w:Math.max(...xs)-left,h:Math.max(...ys)-top})
+ }
+ const {path,left,top,w,h}=cutouts.get(points)
+ c.clip(path)
  c.drawImage(art,left,top,w,h,left,top,w,h)
  c.restore()
 }
@@ -115,9 +119,6 @@ function pigeon(x,y,k,a,fat=0,age=1,neon=false){
  const K='#211832',W='#fff9e9'
  const pal={k:K,w:W,o:'#ed6537',y:'#ffb634',p:'#ff7393',t:'#36ccbf',d:'#187187',l:neon?'#9b96fb':'#e5dfff',m:neon?'#795ad0':'#a28bc8',b:'#645394',h:neon?cyan:'#faebff',z:'#ef3979',a:'#60faff'}
  const f=fat/6,wing=[0,1,2,1][Math.floor((state==='home'?t*8:wingPhase)*2/Math.PI)%4]
- const cacheKey=state==='home'&&age===1?[page==='Wardrobe'?selected:profile.skin,gear(0),gear(1),wing,t%4.6>4.46,game.near>.43,game.record,a,fat,neon].join('|'):null
- if(cacheKey&&idleSprites.has(cacheKey))return blit(x,y,Math.round(k*2),idleSprites.get(cacheKey))
- pen.clearRect(-44,-44,88,88)
  const live=state==='play'&&k===1&&!page
  const hungry=live&&game.energy<30
  const aim=live?game.focus:null
@@ -137,6 +138,11 @@ function pigeon(x,y,k,a,fat=0,age=1,neon=false){
  }
  const squash=live?Math.round((1+f)*Math.sin(game.flapAge*18)*Math.exp(-game.flapAge*5)):0
  const spring=(live&&fat>=4.8?Math.round(Math.sin(t*28)):0)+squash+(age<.3?0:Math.round(Math.sin((age-.3)*32)*Math.exp(-6*(age-.3))*3))
+ // Cache only settled poses. Keep bites, eye wipes and squash animated.
+ const cacheKey=age===1&&(!live||(!game.near&&!spring&&fat===0))?
+  [state,live,page==='Wardrobe'?selected:profile.skin,gear(0),gear(1),wing,t%4.6>4.46,game.near>.43,game.record,Math.round(a*2),fat,neon,hungry,game.energy<15,!!desire,stars,lookY,glance].join('|'):null
+ if(cacheKey&&idleSprites.has(cacheKey))return blit(x,y,Math.round(k*2),idleSprites.get(cacheKey))
+ pen.clearRect(-44,-44,88,88)
  const puff=Math.round(3*pulse(age,.07,.35))
  const rx=13+Math.round(f*11)-spring,ry=11+Math.round(f*9)+spring
  const lean=Math.max(0,1-fat/4.5)
@@ -249,14 +255,15 @@ function pigeon(x,y,k,a,fat=0,age=1,neon=false){
 function rooftops(d){
  // Two looping skyline layers with different speeds.
  for(let i=0;i<22;i++){
-  const x=(i*32-Math.floor(d*.07)+704)%704-48,y=524+i*53%76
+  const x=(i*32-Math.floor(d*.07)%704+704)%704-48,y=524+i*53%76
   box(x,y,33,150,'#af78b3')
   box(x+6,y-9,12,11,'#af78b3')
   for(let j=0;j<4;j++)if((i+j)%3)box(x+5+j*6,y+6,3,6,'#ffcaab')
  }
  const shade='#60325e'
  for(let i=0;i<6;i++){
-  const x=(i*120-Math.floor(d*.21)+720)%720-120
+  const x=(i*120-Math.floor(d*.21)%720+720)%720-120
+  if(x>409)continue
   const y=[562,595,547,578,554,591][i],rose=i%2===0
   const wall=['#ffb392','#ed91aa','#ffc08b'][i%3]
   const roof=rose?'#bd486d':'#844670',tile=rose?'#f5707e':'#ae6091'
@@ -319,8 +326,8 @@ function rooftops(d){
  }
 }
 
-function city(d){
- const zone=game.power||game.demo?2:state==='home'?1:game.world,night=zone===2
+function city(d,zone){
+ const night=zone===2
  const sky=c.createLinearGradient(0,0,0,690)
  const colors=skies[zone]
  colors.forEach((color,i)=>sky.addColorStop(i/3,color))
@@ -379,6 +386,7 @@ function city(d){
  if(zone===3){
   for(let j=0;j<15;j++){
    const x=(j*52+780-Math.floor(d*.25)%780)%780-56,top=511+(j*83)%112
+   if(x>410)continue
    box(x+19,top,8,690-top,'#4b4774')
    for(let z=0;z<3;z++)for(let i=0;i<8;i++){
     const w=4+i*3+z*3
@@ -394,8 +402,9 @@ function city(d){
  if(zone===3)for(let i=0;i<68;i++)box((i*37+d*.03)%400,480+(i*87+d*.26)%208,4,4,cream)
  if(zone===4)box(0,680,400,10,'#ff8021')
  if(night&&art.naturalWidth){
- const shift=Math.floor(d*.18)%236
- for(let i=0;i<4;i++){
+ // A full repeat includes both the normal and mirrored tower.
+ const shift=Math.floor(d*.18)%472
+ for(let i=Math.floor(shift/236);i*236-shift<400;i++){
   const x=i*236-shift
   c.save();c.translate(x+(i%2?236:0),0);c.scale(i%2?-1:1,1)
   {
@@ -424,10 +433,26 @@ function brick(x,y,w,h,shade){
  box(x+w-5,y+4,4,h-5,'#9b3951')
 }
 // Local space points down the obstacle. Nothing solid extends into the flight gap.
+// One strip per world. The viewport clips the far end of each chimney.
+const towerLayers=[]
 function tower(g,side,lip,zone){
- const height=Math.ceil(side>0?740-lip:lip)
+ if(!towerLayers[zone]){
+  const strip=document.createElement('canvas')
+  strip.width=70;strip.height=744
+  const dst=c
+  try{
+   c=strip.getContext('2d');c.translate(35,0);paintTower(zone,744)
+   towerLayers[zone]=strip
+  }finally{c=dst}
+ }
  c.save()
  c.translate(Math.round(g.x),Math.round(lip));c.scale(1,side)
+ const height=Math.min(744,Math.max(1,Math.ceil(side>0?740-lip:lip)+2))
+ c.drawImage(towerLayers[zone],0,0,70,height,-35,0,70,height)
+ if(zone===4)for(let i=-2;i<=2;i++)box(i*12,7,4,6+Math.round(4*Math.sin(t*4+i)),'#ffb143')
+ c.restore()
+}
+function paintTower(zone,height){
  const [dark,base,lit,cap,glint]=[
   ['#51263d','#cc5050','#fb8357','#9e6586','#ffdbac'],
   ['#612744','#b64a64','#ff8971','#b85755','#ffd393'],
@@ -478,8 +503,7 @@ function tower(g,side,lip,zone){
    if(i%2){box(x,18,5,8+i*2,'#bdf7ff');box(x+1,24,2,10+i,glint)}
   }
  }
- if(zone===4)for(let i=-2;i<=2;i++)box(i*12,7,4,6+Math.round(4*Math.sin(t*4+i)),glint)
- c.restore()
+
 }
 function surprise(zone,d){
  if(state!=='play'||game.power)return
@@ -505,6 +529,7 @@ function surprise(zone,d){
 }
 
 function chimney(g){
+ if(g.blast===undefined&&!game.wreck&&(g.x>439||g.x< -39))return
  const zone=game.power?2:game.world
  for(const side of [-1,1]){
   const lip=g.y+side*g.gap/2
@@ -633,8 +658,16 @@ function scene(){
  c.save()
  const shake=state==="crash"?5*Math.max(0,1-crashAge*3):Math.max(0,shakeTime*12)
  if(shake){c.translate(200+shake*Math.sin((t+crashAge)*96),370+shake*Math.cos(crashAge*83));c.scale(1.03,1.03);c.translate(-200,-370)}
- city(state==='home'?t*20:game.distance)
- if(transition>0&&state==='play'&&!game.power){c.save();c.globalAlpha=transition/.7;c.drawImage(backdrop,0,0);c.restore()}
+ const d=state==='home'?t*20:game.distance
+ const zone=state==='home'?1:game.demo?2:game.world
+ city(d,zone)
+ if(transition>0&&state!=='home'&&!game.demo){
+  // Blend moving scenery only. Never capture Bruno, food or obstacles.
+  const dst=c
+  try{c=backdrop.getContext('2d');city(d,previousWorld)}finally{c=dst}
+  const mix=Math.min(1,transition/.7)
+  c.save();c.globalAlpha=mix*mix*(3-2*mix);c.drawImage(backdrop,0,0);c.restore()
+ }
  if(state==='home'&&!page){
  for(let i=0;i<3;i++){
    const q=(t*1.7+i*.37)%1
@@ -890,6 +923,8 @@ function start(mode){
  game=new Flight(seeded(seed));Object.assign(game,{seed,day,mode,demo,target:mode==='classic'&&challenge?target:null})
  if(game.target!=null)challenge=seed
  ghost=game.target!=null?readGhost(seed):null
+ game.legacyPickup=game.target!=null&&params.get('v')!=='2'
+ if(ghost)ghost.flight.legacyPickup=game.legacyPickup
  ready=!demo;countdown=0
  if(demo)game.activate()
  state='play';page='';buttons=[];heldAt=null;acc=0;particles.length=0
@@ -994,6 +1029,7 @@ function openChallenge(value){
  challenge=Number(next.get('seed'))>>>0
  target=Number(next.get('beat'))>>>0
  insights.link(next)
+ params.set('v',next.get('v')||'1')
  params.set('ghost',next.get('ghost')||'none')
  draw()
 }

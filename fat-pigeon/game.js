@@ -9,7 +9,7 @@ class Flight{
   Object.assign(this,{random,power:0,rushAge:0,bonus:[],rushBites:0,trailLog:[],demo:false,wreck:null,bite:1,y:355,v:0,size:0,energy:100,shield:0,gasUses:0,chain:0,distance:0,score:0,food:0,gates:[],combo:0,maxCombo:0,perfect:0,streak:0,longest:0,flapAge:1,lastEmpty:false,lastGold:false,close:0,coins:0,burgers:0,calories:0,smashes:0,boosts:0,skipped:0,routeIndex:0,passes:0,fast:0,coffee:0,gas:0,dry:0,maxDry:0,clock:0,gain:0,lastFood:0,near:0,record:false,actions:[],ticks:0})
   this.add(440,340);this.flap()
  }
- get world(){return [15,30,50,75,100,Infinity].findIndex(limit=>this.score<limit)}
+ get world(){const n=this.score;return n<15?0:n<30?1:n<50?2:n<75?3:n<100?4:5}
  add(x,y){
   // Fixed RNG budget per gate. Hunger does not change the seeded route.
   const r=this.random(),sign=this.random()<.5?-1:1,roll=this.random(),alt=this.random()
@@ -26,7 +26,7 @@ class Flight{
   const recovery=hungry&&(empty||kind!==5)&&(this.energy<24||empty||kind===4||kind===6)
   const reach=Math.min(62,gap/2-25)
   const offset=recovery?39:kind===5||kind===2?reach+2:reach
-  // Keep standard snacks clear of the central 50 px. Rescue burgers sit closer.
+  // Keep standard snacks clear of the central 40 px. Rescue burgers sit closer.
   const place=(side,distance)=>side>0?y+distance-10:y-distance+Math.min(5,Math.max(1,distance-51))
   if(recovery)kind=0
   const other=kind===3?0:alt<.55?3:kind===1?0:1
@@ -151,8 +151,11 @@ class Flight{
    if(!g.eaten&&!g.empty){
     // Give dives a little more time to pull up without widening the vertical band.
     const catches=item=>{
-     const reach=item.snack>g.y?29:25
-     return Math.hypot((g.x-110)/reach,(this.y-5-item.snack)/20)<1
+     const below=item.snack>g.y
+     if(this.legacyPickup)return Math.hypot((g.x-110)/(below?29:25),(this.y-5-item.snack)/20)<1
+     // Extra reach around the face, independent of weight and collision radius.
+     const dx=(g.x-110)/(below?32:28),dy=(this.y-5-item.snack)/24
+     return dx*dx+dy*dy<1
     }
     if(catches(g))this.eat(g,event)
     else if(g.choice&&catches(g.choice))this.eat(g,event,g.choice)
