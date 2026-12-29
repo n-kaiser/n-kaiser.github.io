@@ -950,6 +950,7 @@ function act(key,tap=false){
 }
 canvas.onpointerdown=e=>{
  e.preventDefault();if(!e.isPrimary||e.button!==0)return
+ wakeFrames()
  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*400/r.width,y=(e.clientY-r.top)*740/r.height
  if(state!=="play"||y<65)press={x,y,time:performance.now()}
  const hit=buttons.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
@@ -967,6 +968,7 @@ window.onpointerup=window.onpointercancel=()=>{heldAt=null}
 window.onkeyup=e=>{if(['Space','Enter','ArrowUp'].includes(e.code))heldAt=null}
 window.onkeydown=e=>{
  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return
+ wakeFrames()
  if(page){if(e.code==='Escape')openPage('');return}
  if(e.code==='KeyC'&&state==='home'){start('demo');return}
  if(e.code==='KeyH'&&['over','pause'].includes(state)){homeScreen();return}
@@ -975,12 +977,56 @@ window.onkeydown=e=>{
  if(state==='play'&&!game.power&&['Space','ArrowUp','Enter'].includes(e.code))heldAt=game.clock
  act(e.code==='KeyM'?'mute':['Escape','KeyP'].includes(e.code)?'pause':'fly')
 }
-function pause(){if(state==='play'){if(game.measured){insights.checkpoint(game);insights.emit('pause',{flight:game.flightID})}state='pause';heldAt=null;music()}}
+function pause(){if(state==='play'){wakeFrames();if(game.measured){insights.checkpoint(game);insights.emit('pause',{flight:game.flightID})}state='pause';heldAt=null;music()}}
 window.onblur=pause
-document.onvisibilitychange=()=>{if(document.hidden)pause()}
+// Throttle drawing only outside active gameplay. Never accumulate skipped physics.
+let lastInput=performance.now(),deadline=0,rafID=null,sleepID=null
+function cancelFrames(){
+ if(rafID!=null)cancelAnimationFrame(rafID)
+ if(sleepID!=null)clearTimeout(sleepID)
+ rafID=sleepID=null
+}
+function requestFrame(){
+ sleepID=null
+ if(!document.hidden&&rafID==null)rafID=requestAnimationFrame(pacedFrame)
+}
+function wakeFrames(){
+ lastInput=performance.now();deadline=0
+ if(sleepID!=null){clearTimeout(sleepID);sleepID=null}
+ requestFrame()
+}
+function quietScreen(){return state==='home'||state==='pause'||state==='over'||(state==='play'&&ready)}
+function pacedFrame(now){
+ rafID=null
+ if(document.hidden)return
+ if(!quietScreen()){deadline=0;frame(now);return}
+ const idle=now-lastInput
+ if(idle>=45000){
+  // Keep wall-clock daily information current and cycle earned rewards.
+  if(page==='Daily'||page==='Personal Records'||(state==='over'&&game.notices?.length>1)){
+   frame(now)
+  }
+  return
+ }
+ const period=idle>=15000?100:1000/30
+ if(now+1<deadline){requestFrame();return}
+ deadline=deadline&&now-deadline<period?deadline+period:now+period
+ frame(now)
+}
+function scheduleFrame(now){
+ if(document.hidden)return
+ if(quietScreen()&&now-lastInput>=45000){
+  if(page==='Daily'||page==='Personal Records'||(state==='over'&&game.notices?.length>1))
+   sleepID=setTimeout(requestFrame,state==='over'?1000:15000)
+ }else if(quietScreen()&&now-lastInput>=15000){
+  sleepID=setTimeout(requestFrame,Math.max(0,deadline-performance.now()-18))
+ }else requestFrame()
+}
+document.onvisibilitychange=()=>{if(document.hidden){pause();cancelFrames()}else wakeFrames()}
+window.onpageshow=wakeFrames
 let last=performance.now()
 function frame(now){
- const dt=Math.max(0,Math.min(.08,(now-last)/1000));last=now
+ const dt=Math.max(0,Math.min(quietScreen()?1:.08,(now-last)/1000));last=now
  if(state==='play'||state==='home')t+=dt
  if(state==='over'&&!game.demo){game.noticeAge+=dt;game.resultAge+=dt}
  if(state==='play'&&ready)wingPhase+=dt*12
@@ -1009,13 +1055,13 @@ function frame(now){
   const previous=crashAge
   crashAge+=dt*(crashAge<.13?.58:1)
   if(previous<.31&&crashAge>=.31)sample('sad',6.34,.92,2.3,.69)
-  if(crashAge>=(game.wreck?1.49:1.14))state='over'
+  if(crashAge>=(game.wreck?1.49:1.14)){state='over';lastInput=now}
  }
- music();draw();requestAnimationFrame(frame)
+ music();draw();scheduleFrame(now)
 }
 insights.init()
 if(insights.consent===null&&!challenge&&typeof window.addEventListener==='function')openPage('Privacy')
-draw();requestAnimationFrame(frame)
+draw();requestFrame()
 art.onload=draw
 // Opening another replay fragment in the same tab does not reload the page.
 window.onhashchange=()=>{
@@ -1023,6 +1069,7 @@ window.onhashchange=()=>{
 }
 
 function openChallenge(value){
+ wakeFrames()
  const next=new URLSearchParams(value)
  if(!(Number(next.get('seed'))>>>0))return
  homeScreen()

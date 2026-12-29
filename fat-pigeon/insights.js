@@ -44,7 +44,7 @@ const insights=(()=>{
   }
   write('fpSession22',{id:session,user,at:now})
   last=now
-  events.push({id:uid(),user,session,at:now,type,version:'22.6',platform:native?'ios':'web',
+  events.push({id:uid(),user,session,at:now,type,version:'22.7',platform:native?'ios':'web',
    screen:typeof innerWidth==='undefined'?'unknown':innerWidth<380?'small':innerWidth<450?'medium':'large',...info})
   log.push(events.at(-1))
   if(log.length>1200)log.shift()
