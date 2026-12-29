@@ -9,10 +9,11 @@ const tracks={}
 let startedAt=0,offsets={sky:0,rush:0}
 let current='',source=null,loadingAudio=false
 async function wake(){
+ if(window.webkit?.messageHandlers?.pigeon)return
  try{
   audio??=new AudioContext()
   if(audio.state==='suspended')await audio.resume()
-  if(window.webkit?.messageHandlers?.pigeon||loadingAudio)return
+  if(loadingAudio)return
   loadingAudio=true
   await Promise.all(['sky','rush','effects'].map(async name=>{
    const bytes=Uint8Array.from(atob(SOUNDS[name]),ch=>ch.charCodeAt(0))
@@ -22,7 +23,7 @@ async function wake(){
  }catch{loadingAudio=false}
 }
 function sample(name,start,duration,volume=1,rate=1){
- if(!sound||nativeCall("sample",[start,duration,volume,rate])||!audio||!tracks.effects)return
+ if(!sound||nativeCall("sample",{name,gain:volume})||!audio||!tracks.effects)return
  const src=audio.createBufferSource(),gain=audio.createGain(),at=audio.currentTime
  src.buffer=tracks.effects;src.playbackRate.value=rate;src.connect(gain).connect(audio.destination)
  gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(volume,at+.012)
@@ -60,11 +61,11 @@ function flapFX(){
 }
 function gameEvent(event){
  if(event==='extend'){
-  sample('bite',1.03,.48,.9);spray(132,game.y-34,gold,18);banner('+0.25s!')
+  sample('extend',1.03,.48,.9);spray(132,game.y-34,gold,18);banner('+0.25s!')
  }
  if(event==='heavy')beep(145,52,.34)
  if(event==='power'){sample('cry',4.48,.5,.74);vibrate(50);shakeTime=.18}
- if(event==='smash'){sample('brick',5,.69,.68);vibrate(22);shakeTime=.14;shakeBurst()}
+ if(event==='smash'){sample('smash',5,.69,.68);vibrate(22);shakeTime=.14;shakeBurst()}
  if(event==='hungry'){sample('growl',2.1,.88,1.4);banner('Hungry!')}
  if(event==='shrink'){beep(940,98,.32);if(game.demo){reason='Demo complete';state='over';crashAge=2}}
  if(event==='eat'){

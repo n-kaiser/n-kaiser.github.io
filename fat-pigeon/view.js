@@ -902,7 +902,7 @@ function tapRipple(){
  c.restore()
 }
 function beep(hz,end,d=.1){
- if(!sound||!audio)return
+ if(!sound||nativeCall("sample",{name:"tone"+hz,gain:1})||!audio)return
  let o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime
  o.frequency.value=hz;o.frequency.exponentialRampToValueAtTime(end,now+d)
  g.gain.value=.075;g.gain.exponentialRampToValueAtTime(.001,now+d)
@@ -934,6 +934,7 @@ function start(mode){
 function act(key,tap=false){
  if(key==='mute'){
   sound=!sound
+  if(!sound)nativeCall("stopEffects",true)
   try{localStorage.pigeonSound=sound?'on':'off'}catch{}
   return
  }
@@ -977,7 +978,7 @@ window.onkeydown=e=>{
  if(state==='play'&&!game.power&&['Space','ArrowUp','Enter'].includes(e.code))heldAt=game.clock
  act(e.code==='KeyM'?'mute':['Escape','KeyP'].includes(e.code)?'pause':'fly')
 }
-function pause(){if(state==='play'){wakeFrames();if(game.measured){insights.checkpoint(game);insights.emit('pause',{flight:game.flightID})}state='pause';heldAt=null;music()}}
+function pause(){if(state==='play'){nativeCall('stopEffects',true);wakeFrames();if(game.measured){insights.checkpoint(game);insights.emit('pause',{flight:game.flightID})}state='pause';heldAt=null;music()}}
 window.onblur=pause
 // Throttle drawing only outside active gameplay. Never accumulate skipped physics.
 let lastInput=performance.now(),deadline=0,rafID=null,sleepID=null
